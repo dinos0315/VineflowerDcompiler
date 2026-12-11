@@ -1,0 +1,117 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+group = 'app.vineflower'
+version = '1.0.0'
+
+repositories { mavenCentral() }
+
+dependencies {
+    implementation 'org.vineflower:vineflower:1.12.0'
+    
+    implementation 'org.fxmisc.richtext:richtextfx:0.11.5'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+javafx {
+    version = '21.0.7'
+    modules = [ 'javafx.controls' ]
+}
+
+application {
+    mainClass = 'app.vineflower.Main'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// 일반 라이브러리 복사 (Vineflower, RichTextFX 등)
+tasks.register('copyAppDependencies', Copy) {
+    from configurations.runtimeClasspath.filter {
+        !it.name.toLowerCase().startsWith('javafx-')
+    }
+    into layout.buildDirectory.dir('package/lib')
+}
+
+// JavaFX 모듈 별도 복사
+tasks.register('copyJavaFxModules', Copy) {
+    from configurations.runtimeClasspath.filter {
+        it.name.toLowerCase().startsWith('javafx-')
+    }
+    into layout.buildDirectory.dir('package/modules')
+}
+
+// 메인 JAR 복사
+tasks.register('copyAppJar', Copy) {
+    dependsOn jar
+    from tasks.jar.archiveFile
+    into layout.buildDirectory.dir('package')
+}
+
+// 패키징 준비
+tasks.register('preparePackage') {
+    dependsOn copyAppDependencies
+    dependsOn copyJavaFxModules
+    dependsOn copyAppJar
+}
+
+// 메인 JAR에 일반 라이브러리 경로 등록
+tasks.named('jar') {
+    manifest {
+        attributes(
+            'Main-Class': 'app.vineflower.Main',
+            'Class-Path': configurations.runtimeClasspath
+                .filter {
+                    !it.name.toLowerCase().startsWith('javafx-')
+                }
+                .collect {
+                    "lib/${it.name}"
+                }
+                .join(' ')
+        )
+    }
+}
+
+// 포터블 EXE 생성
+tasks.register('packageApp', Exec) {
+    dependsOn preparePackage
+
+    def packageDir = layout.buildDirectory.dir('package')
+    def outputDir = layout.buildDirectory.dir('dist')
+
+    def mainJar = tasks.jar.archiveFileName.get()
+
+    doFirst {
+        delete outputDir
+        outputDir.get().asFile.mkdirs()
+    }
+
+    executable = 'jpackage'
+
+    args(
+        '--type', 'app-image',
+        '--name', 'VineflowerDecompiler',
+        '--input', packageDir.get().asFile.absolutePath,
+        '--main-jar', mainJar,
+        '--main-class', 'app.vineflower.Main',
+        '--icon', 'icons/app.ico',
+        '--module-path',
+        packageDir.get().dir('modules').asFile.absolutePath,
+        '--add-modules', 'javafx.controls',
+        '--dest', outputDir.get().asFile.absolutePath
+    )
+}
+
+
+
+
+
+
+
+
