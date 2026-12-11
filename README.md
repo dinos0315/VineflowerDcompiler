@@ -23,7 +23,7 @@ A JavaFX desktop application for browsing and decompiling Java `.class` and `.ja
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/dinos0315/VineflowerDecompiler.git
 ```
 
 Replace `YOUR_REPOSITORY_URL` with your GitHub repository URL.
